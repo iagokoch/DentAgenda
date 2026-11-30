@@ -41,7 +41,7 @@ async function preparar(): Promise<void> {
   try {
     await semearAdminInicial(prisma, {
       ADMIN_INICIAL_EMAIL: CONTAS_DEMO.admin.email,
-      ADMIN_INICIAL_NOME: 'Administrador (demonstração remota)',
+      ADMIN_INICIAL_NOME: 'Administrador',
       ADMIN_INICIAL_CPF: CONTAS_DEMO.admin.cpf,
       ADMIN_INICIAL_CATEGORIA: 'RECEPCIONISTA',
     }, new Date());
