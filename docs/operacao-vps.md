@@ -15,7 +15,8 @@ Docker com Compose v2, `git`, `openssl` e cerca de 1,5 GB de RAM livres. Nenhuma
 2. `sh deploy/remoto/vps.sh gerar-ambiente`
 3. No painel da Cloudflare (Zero Trust → Networks → Tunnels): criar o túnel `dentagenda-demo` (cloudflared) e o
    *public hostname* `dentagenda.iagokoch.dev` com serviço `HTTP` → `172.30.247.3:8080`.
-4. Colar o token do túnel depois de `TUNNEL_TOKEN=` em `/opt/dentagenda/remoto.env`. O token é segredo.
+4. `sh deploy/remoto/vps.sh gravar-token` e colar o token do túnel (ou o comando inteiro mostrado pelo painel). O token
+   é segredo e não aparece na tela.
 5. `sh deploy/remoto/vps.sh compilar`
 6. `sh deploy/remoto/vps.sh inicializar-banco` (uma única vez)
 7. `sh deploy/remoto/vps.sh subir`

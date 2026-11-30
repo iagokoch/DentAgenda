@@ -48,6 +48,30 @@ gerar_ambiente() {
   echo "Criado $arquivo_de_ambiente. Falta preencher TUNNEL_TOKEN."
 }
 
+# Lê o token sem exibi-lo. Aceita o comando inteiro copiado do painel da Cloudflare.
+gravar_token() {
+  printf 'Cole o token da Cloudflare e tecle Enter (nada aparece na tela): '
+  trap 'stty echo 2>/dev/null; exit 130' INT
+  stty -echo 2>/dev/null || true
+  IFS= read -r texto_colado || true
+  stty echo 2>/dev/null || true
+  trap - INT
+  echo
+  token=$(printf '%s' "$texto_colado" | grep -o 'eyJ[A-Za-z0-9+/=_-]*' | head -n 1) || true
+  # Um token completo tem bem mais de 100 caracteres; a versão mascarada do painel não passa.
+  if [ "${#token}" -lt 100 ]; then
+    echo "Token ausente ou incompleto; use o icone de copiar do painel. Nada foi alterado." >&2
+    exit 1
+  fi
+  umask 077
+  {
+    grep -v '^TUNNEL_TOKEN=' "$arquivo_de_ambiente"
+    printf 'TUNNEL_TOKEN=%s\n' "$token"
+  } > "$arquivo_de_ambiente.novo"
+  mv "$arquivo_de_ambiente.novo" "$arquivo_de_ambiente"
+  echo "Token gravado."
+}
+
 compilar() {
   compose build migrations api front
   compose --profile preparacao build preparar
@@ -129,6 +153,7 @@ fi
 
 case "$acao" in
   gerar-ambiente) gerar_ambiente ;;
+  gravar-token) gravar_token ;;
   compilar) compilar ;;
   inicializar-banco) inicializar_banco ;;
   subir) subir ;;
@@ -139,7 +164,7 @@ case "$acao" in
   carga-preparar) preparar_carga ;;
   carga-encerrar) encerrar_carga ;;
   *)
-    echo "Acoes: gerar-ambiente compilar inicializar-banco subir verificar estado logs parar carga-preparar carga-encerrar" >&2
+    echo "Acoes: gerar-ambiente gravar-token compilarinicializar-banco subir verificar estado logs parar carga-preparar carga-encerrar" >&2
     exit 2
     ;;
 esac
