@@ -2,6 +2,9 @@
 
 Execução local, com dados fictícios, sobre a `main` (`8ef3bd8`), seguindo `docs/performance-baseline.md`. **Não representa a capacidade do servidor final nem do túnel**: cliente, API e banco rodaram na mesma máquina. Não houve carga pelo Cloudflare Quick Tunnel nem contra o banco da demonstração.
 
+Execução posterior no mesmo dia, com servidor separado e tráfego pela internet:
+`docs/performance-resultados-2026-11-30-vps.md`.
+
 ## Ambiente
 
 | Item | Valor |

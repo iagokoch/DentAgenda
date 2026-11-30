@@ -29,7 +29,8 @@ try {
     if ($cenario -eq 'pico') { Write-Host 'Na VPS, daqui a 5 minutos: docker stats --no-stream' }
     docker run --rm -e "BASE_URL=$Endereco" -e PERFORMANCE_SENHA -e "CENARIO=$cenario" `
       -e PERFORMANCE_REFERENCIAS=./resultados/vps-dataset.json -v "${pastaDeCarga}:/perf" -w /perf `
-      grafana/k6:1.4.0 run --summary-export "resultados/vps-$cenario.json" $roteiro
+      grafana/k6:1.4.0 run --summary-trend-stats 'avg,min,med,max,p(90),p(95),p(99)' `
+      --summary-export "resultados/vps-$cenario.json" $roteiro
     $codigoDoCenario = $LASTEXITCODE
     Write-Host "=== $cenario - fim $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') - codigo $codigoDoCenario ==="
     if ($codigoDoCenario -ne 0) {
