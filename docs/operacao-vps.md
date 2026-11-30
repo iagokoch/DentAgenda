@@ -48,23 +48,18 @@ docker compose --env-file /opt/dentagenda/remoto.env -f deploy/remoto/compose.ya
 A demonstração fica fora do ar do passo 1 ao passo 4 (cerca de 40 minutos). Os dados dela não são montados.
 
 1. Na VPS: `sh deploy/remoto/vps.sh carga-preparar` (5 dentistas, 5.000 pacientes, 50.000 consultas).
-2. No computador que dispara a carga (Git Bash, na raiz do repositório), trazer as referências e a senha fictícia sem
-   exibi-la. Trocar `usuario@vps` e o caminho do clone:
+2. No computador que dispara a carga (PowerShell, na raiz do repositório, Docker Desktop aberto), trocando
+   `usuario@vps`. O clone na VPS deve estar em `~/DentAgenda`:
 
-   ```sh
-   scp usuario@vps:DentAgenda/performance/resultados/dataset.json performance/resultados/dataset.json
-   export PERFORMANCE_SENHA="$(ssh usuario@vps "sed -n 's/^PERFORMANCE_SENHA=//p' /opt/dentagenda/remoto.env")"
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\carga-vps.ps1 -Servidor usuario@vps
    ```
 
-3. Um cenário por vez, começando pelo `smoke`. Se o `smoke` reprovar com 403, conferir Bot Fight Mode e regras de WAF
-   da Cloudflare antes de continuar.
+   O script copia as referências, lê a senha fictícia sem exibi-la e roda `smoke`, `conflito`, `consultas-tela` e
+   `pico`, parando se o `smoke` reprovar. Os resumos ficam em `performance/resultados/vps-*.json`. Se o `smoke`
+   reprovar com 403, conferir Bot Fight Mode e regras de WAF da Cloudflare.
 
-   ```sh
-   MSYS_NO_PATHCONV=1 docker run --rm -e BASE_URL=https://dentagenda.iagokoch.dev -e PERFORMANCE_SENHA -e CENARIO=smoke -v "$(pwd -W)/performance:/perf" -w /perf grafana/k6:1.4.0 run --summary-export resultados/vps-smoke.json baseline.js
-   ```
-
-   Repetir com `CENARIO=conflito` e `CENARIO=pico` (arquivos `vps-conflito.json` e `vps-pico.json`) e com
-   `consultas-tela.js` (`vps-consultas-tela.json`). Durante o `pico`, na VPS: `docker stats --no-stream`.
+3. Durante o `pico`, na VPS: `docker stats --no-stream`.
 
 4. Na VPS: `sh deploy/remoto/vps.sh carga-encerrar` (apaga o volume de carga e sobe a demonstração).
 
