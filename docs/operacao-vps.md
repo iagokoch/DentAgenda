@@ -25,6 +25,9 @@ Docker com Compose v2, `git`, `openssl` e cerca de 1,5 GB de RAM livres. Nenhuma
 As senhas das quatro contas fictícias estão no arquivo de ambiente (`DEMO_*_SENHA`). Contas: `admin@exemplo.dev`,
 `carla.souza@exemplo.dev`, `ana.costa@exemplo.dev` e o paciente de CPF `12345678909`. Consulte só em terminal privado.
 
+Para escolher as senhas (12 a 72 letras e números), com o banco no ar: `sh deploy/remoto/vps.sh definir-senhas`. Os
+dados são preservados e as sessões abertas das contas alteradas são encerradas.
+
 ## Dia a dia
 
 | Quero | Comando |

@@ -48,28 +48,60 @@ gerar_ambiente() {
   echo "Criado $arquivo_de_ambiente. Falta preencher TUNNEL_TOKEN."
 }
 
-# Lê o token sem exibi-lo. Aceita o comando inteiro copiado do painel da Cloudflare.
-gravar_token() {
-  printf 'Cole o token da Cloudflare e tecle Enter (nada aparece na tela): '
+# Deixa em texto_lido o que foi digitado, sem exibir e sem espaços ou quebras no fim.
+ler_sem_exibir() {
+  printf '%s (nada aparece na tela): ' "$1"
   trap 'stty echo 2>/dev/null; exit 130' INT
   stty -echo 2>/dev/null || true
-  IFS= read -r texto_colado || true
+  IFS= read -r texto_lido || true
   stty echo 2>/dev/null || true
   trap - INT
   echo
-  token=$(printf '%s' "$texto_colado" | grep -o 'eyJ[A-Za-z0-9+/=_-]*' | head -n 1) || true
+  texto_lido=$(printf '%s' "$texto_lido" | sed 's/[[:space:]]*$//')
+}
+
+gravar_no_ambiente() {
+  umask 077
+  {
+    grep -v "^$1=" "$arquivo_de_ambiente"
+    printf '%s=%s\n' "$1" "$2"
+  } > "$arquivo_de_ambiente.novo"
+  mv "$arquivo_de_ambiente.novo" "$arquivo_de_ambiente"
+}
+
+# Aceita o comando inteiro copiado do painel da Cloudflare.
+gravar_token() {
+  ler_sem_exibir 'Cole o token da Cloudflare e tecle Enter'
+  token=$(printf '%s' "$texto_lido" | grep -o 'eyJ[A-Za-z0-9+/=_-]*' | head -n 1) || true
   # Um token completo tem bem mais de 100 caracteres; a versão mascarada do painel não passa.
   if [ "${#token}" -lt 100 ]; then
     echo "Token ausente ou incompleto; use o icone de copiar do painel. Nada foi alterado." >&2
     exit 1
   fi
-  umask 077
-  {
-    grep -v '^TUNNEL_TOKEN=' "$arquivo_de_ambiente"
-    printf 'TUNNEL_TOKEN=%s\n' "$token"
-  } > "$arquivo_de_ambiente.novo"
-  mv "$arquivo_de_ambiente.novo" "$arquivo_de_ambiente"
+  gravar_no_ambiente TUNNEL_TOKEN "$token"
   echo "Token gravado."
+}
+
+# Lê as quatro antes de gravar qualquer uma; depois a etapa preparar atualiza o banco sem apagar dados.
+definir_senhas() {
+  senhas_lidas=
+  for conta in ADMIN RECEPCAO DENTISTA PACIENTE; do
+    ler_sem_exibir "Senha de $conta"
+    # Aceita a linha inteira "Papel login: senha": vale a última palavra.
+    senha=${texto_lido##* }
+    case "$senha" in
+      *[!A-Za-z0-9]*) senha= ;;
+    esac
+    if [ "${#senha}" -lt 12 ] || [ "${#senha}" -gt 72 ]; then
+      echo "Senha invalida: use de 12 a 72 letras e numeros. Nada foi alterado." >&2
+      exit 1
+    fi
+    senhas_lidas="$senhas_lidas $conta:$senha"
+  done
+  for par in $senhas_lidas; do
+    gravar_no_ambiente "DEMO_${par%%:*}_SENHA" "${par#*:}"
+  done
+  compose --profile preparacao run --rm --no-deps preparar
 }
 
 compilar() {
@@ -154,6 +186,7 @@ fi
 case "$acao" in
   gerar-ambiente) gerar_ambiente ;;
   gravar-token) gravar_token ;;
+  definir-senhas) definir_senhas ;;
   compilar) compilar ;;
   inicializar-banco) inicializar_banco ;;
   subir) subir ;;
@@ -164,7 +197,7 @@ case "$acao" in
   carga-preparar) preparar_carga ;;
   carga-encerrar) encerrar_carga ;;
   *)
-    echo "Acoes: gerar-ambiente gravar-token compilarinicializar-banco subir verificar estado logs parar carga-preparar carga-encerrar" >&2
+    echo "Acoes: gerar-ambiente gravar-token definir-senhas compilar inicializar-banco subir verificar estado logs parar carga-preparar carga-encerrar" >&2
     exit 2
     ;;
 esac
