@@ -1878,6 +1878,35 @@ dentista; sem isso, cada mudança de horário dependia de uma pessoa a mais.
 
 **Efeito na matriz de papéis:** `PUT /api/dentistas/{id}/grade` passa de 401/403/✓/403/403 para 401/✓/✓/✓/403 (anônimo, R, R-admin, D, C).
 
+## D50 — Demonstração permanente na VPS e carga pela internet
+
+> **Status: aprovada em 30/11/2026 pelo usuário.**
+
+**O quê:**
+- O pacote da D47 (`deploy/remoto/`) passa a rodar também numa VPS, em `dentagenda.iagokoch.dev`, por um **túnel
+  nomeado** da Cloudflare no próprio serviço `conector` (`vps.compose.yaml`). O hostname é configurado no painel e aponta
+  para `http://172.30.247.3:8080`. `compose.yaml`, `nginx.conf`, API e front não mudam; nenhuma porta é publicada no host.
+- Continua sendo demonstração restrita: só dados fictícios, `indisponivel-demo`, cadastro e recuperação em 503, login do
+  DentAgenda obrigatório. Operação em `docs/operacao-vps.md` (`deploy/remoto/vps.sh`).
+- Teste de carga com o k6 fora do servidor, pela internet, contra um **volume de banco descartável**
+  (`carga.compose.yaml`). O volume da demonstração não é montado durante o teste; a demonstração fica fora do ar nesse
+  período. As travas existentes continuam: o gerador exige banco `*_performance_test` e a API em modo demo exige
+  `dentagenda_demo_remota`; por isso o banco descartável é semeado com o primeiro nome e renomeado para o segundo.
+
+**Por quê:** a demonstração deixa de depender do computador de um integrante e ganha endereço fixo; a carga passa a
+incluir rede real e a não dividir CPU entre cliente e servidor.
+
+**Substitui, só na VPS:** a D47 proibia carga pela Cloudflare no Quick Tunnel. No túnel nomeado, em domínio próprio, os
+cenários `smoke`, `conflito`, `consultas-tela` e `pico` ficam autorizados.
+
+**Alternativas descartadas:** publicar a porta 443 com proxy no host (depende de como os outros serviços da VPS estão
+montados e quebra a regra de IP confiável da D47); relaxar a trava de banco em `env.ts` para o teste (enfraquece a D47);
+rodar a carga no banco da demonstração (suja os dados apresentados); segundo projeto Compose em paralelo (a rede do
+conector e os IPs do Nginx são fixos).
+
+**Risco aceito:** a tela de login fica pública de forma permanente. Os dados são fictícios, as senhas são aleatórias
+(48 caracteres) e o limite por IP da D32 continua ativo.
+
 ## Próximo
 
 Estado em 2026-10-22: MVP completo. Backend com as 43 rotas e 628 testes; front com todas as telas ligadas à API, nos

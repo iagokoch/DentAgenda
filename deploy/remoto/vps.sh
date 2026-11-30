@@ -1,0 +1,145 @@
+#!/bin/sh
+# D50: operação da demonstração na VPS. Uso: sh deploy/remoto/vps.sh <acao>
+# Roteiro completo em docs/operacao-vps.md. Nenhuma ação imprime segredos.
+set -eu
+
+pasta_do_pacote=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+arquivo_de_ambiente=${DENTAGENDA_ENV:-/opt/dentagenda/remoto.env}
+volume_de_carga=dentagenda-carga-dados
+
+compose() {
+  docker compose --env-file "$arquivo_de_ambiente" \
+    -f "$pasta_do_pacote/compose.yaml" -f "$pasta_do_pacote/vps.compose.yaml" "$@"
+}
+
+compose_de_carga() {
+  compose -f "$pasta_do_pacote/carga.compose.yaml" "$@"
+}
+
+segredo_aleatorio() {
+  openssl rand -hex 24
+}
+
+gerar_ambiente() {
+  if [ -e "$arquivo_de_ambiente" ]; then
+    echo "Ja existe $arquivo_de_ambiente; nada foi sobrescrito." >&2
+    exit 1
+  fi
+  umask 077
+  mkdir -p "$(dirname -- "$arquivo_de_ambiente")"
+  senha_do_runtime=$(segredo_aleatorio)
+  senha_das_migrations=$(segredo_aleatorio)
+  {
+    echo "BANCO_ADMIN_SENHA=$(segredo_aleatorio)"
+    echo "BANCO_RUNTIME_SENHA=$senha_do_runtime"
+    echo "BANCO_MIGRATIONS_SENHA=$senha_das_migrations"
+    echo "JWT_SEGREDO=$(segredo_aleatorio)"
+    echo "CODIGO_HMAC_SEGREDO=$(segredo_aleatorio)"
+    echo "DEMO_ADMIN_SENHA=$(segredo_aleatorio)"
+    echo "DEMO_RECEPCAO_SENHA=$(segredo_aleatorio)"
+    echo "DEMO_DENTISTA_SENHA=$(segredo_aleatorio)"
+    echo "DEMO_PACIENTE_SENHA=$(segredo_aleatorio)"
+    echo "PERFORMANCE_SENHA=$(segredo_aleatorio)"
+    echo "DATABASE_URL=postgresql://app_demo:$senha_do_runtime@banco:5432/dentagenda_demo_remota"
+    echo "DATABASE_URL_MIGRATIONS=postgresql://migrations_demo:$senha_das_migrations@banco:5432/dentagenda_demo_remota"
+    echo "DATABASE_URL_CARGA=postgresql://migrations_demo:$senha_das_migrations@banco:5432/dentagenda_performance_test"
+    echo "TUNNEL_TOKEN="
+  } > "$arquivo_de_ambiente"
+  echo "Criado $arquivo_de_ambiente. Falta preencher TUNNEL_TOKEN."
+}
+
+compilar() {
+  compose build migrations api front
+  compose --profile preparacao build preparar
+}
+
+inicializar_banco() {
+  compose up -d --wait banco
+  compose run --rm --no-deps migrations
+  compose --profile preparacao run --rm --no-deps preparar
+}
+
+subir() {
+  compose up -d --wait banco api front
+  compose --profile tunel up -d conector
+}
+
+# O verificador usa o mesmo IP do conector, por isso o túnel para durante a verificação.
+verificar() {
+  compose --profile tunel stop conector
+  resultado=0
+  compose --profile verificacao run --rm --no-deps verificar || resultado=$?
+  compose --profile tunel up -d --no-deps conector
+  return "$resultado"
+}
+
+esperar_banco() {
+  tentativas=0
+  # Por TCP: durante a criação do volume o PostgreSQL só atende no socket local.
+  until compose_de_carga exec -T banco pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do
+    tentativas=$((tentativas + 1))
+    if [ "$tentativas" -ge 60 ]; then
+      echo "Banco de carga nao ficou pronto em 2 minutos." >&2
+      exit 1
+    fi
+    sleep 2
+  done
+}
+
+renomear_banco() {
+  compose_de_carga exec -T banco psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "ALTER DATABASE $1 RENAME TO $2"
+}
+
+preparar_carga() {
+  if docker volume inspect "$volume_de_carga" >/dev/null 2>&1; then
+    echo "Volume de carga ja existe; execute carga-encerrar antes." >&2
+    exit 1
+  fi
+  compose_de_carga --profile carga build semear-carga
+  compose --profile tunel down
+  compose_de_carga up -d banco
+  esperar_banco
+  # O gerador exige o sufixo _performance_test; a API em modo demo exige dentagenda_demo_remota.
+  # O banco descartável usa cada nome na sua etapa.
+  renomear_banco dentagenda_demo_remota dentagenda_performance_test
+  mkdir -p "$pasta_do_pacote/../../performance/resultados"
+  compose_de_carga run --rm --no-deps migrations
+  compose_de_carga --profile carga run --rm --no-deps semear-carga
+  renomear_banco dentagenda_performance_test dentagenda_demo_remota
+  compose_de_carga up -d --wait banco api front
+  compose_de_carga --profile tunel up -d conector
+  echo "Ambiente de carga no ar. Dados da demonstracao nao estao montados. Ao terminar: carga-encerrar."
+}
+
+encerrar_carga() {
+  compose_de_carga --profile tunel down
+  if docker volume inspect "$volume_de_carga" >/dev/null 2>&1; then
+    docker volume rm "$volume_de_carga"
+  fi
+  subir
+  echo "Demonstracao de volta."
+}
+
+acao=${1:-}
+if [ "$acao" != gerar-ambiente ] && [ ! -f "$arquivo_de_ambiente" ]; then
+  echo "Falta $arquivo_de_ambiente; execute gerar-ambiente." >&2
+  exit 1
+fi
+
+case "$acao" in
+  gerar-ambiente) gerar_ambiente ;;
+  compilar) compilar ;;
+  inicializar-banco) inicializar_banco ;;
+  subir) subir ;;
+  verificar) verificar ;;
+  estado) compose --profile tunel ps --all ;;
+  logs) compose --profile tunel logs --tail 100 conector front api ;;
+  parar) compose --profile tunel stop conector front api banco ;;
+  carga-preparar) preparar_carga ;;
+  carga-encerrar) encerrar_carga ;;
+  *)
+    echo "Acoes: gerar-ambiente compilar inicializar-banco subir verificar estado logs parar carga-preparar carga-encerrar" >&2
+    exit 2
+    ;;
+esac
