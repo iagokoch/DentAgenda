@@ -1,0 +1,15 @@
+# D50: override da VPS. Troca o Quick Tunnel por um túnel nomeado, com hostname fixo definido no painel
+# da Cloudflare (serviço: http://172.30.247.3:8080). O restante do pacote é o mesmo de compose.yaml.
+services:
+  # A VPS é dividida com outros serviços: os limites impedem que esta pilha consuma a memória deles.
+  banco:
+    mem_limit: 1g
+
+  api:
+    mem_limit: 768m
+
+  conector:
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, --management-diagnostics=false, run]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Cole o token do túnel no arquivo de ambiente}

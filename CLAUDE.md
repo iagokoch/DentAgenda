@@ -38,7 +38,10 @@ Confira antes de assumir qualquer coisa:
     anônimo, R, R-admin, D, C, conferida contra o `api.md` e `docs/matriz-de-papeis.md`); `auth.concorrencia.test.ts`
     (corridas, D38). O relógio dos testes volta ao instante inicial a cada teste; as suítes passam com
     `npm run test:embaralhado`.
-  - Em caso de conflito entre código e documento, vale `docs/documentacao.md` (D1 a D48).
+  - Em caso de conflito entre código e documento, vale `docs/documentacao.md` (D1 a D50).
+- **Demonstração permanente na VPS (D50):** `https://dentagenda.iagokoch.dev`, o mesmo pacote `deploy/remoto/` com
+  túnel nomeado, operado na VPS por `sh deploy/remoto/vps.sh` (`docs/operacao-vps.md`). Carga pela internet com
+  `scripts/carga-vps.ps1`; resultados em `docs/performance-resultados-2026-11-30-vps.md`.
 - **O que falta:** (1) enviador real de SMS e e-mail (issue #1; sem ele a API recusa `NODE_ENV=production`, D16), que
   depende do provedor escolhido com a Colzani; (2) respostas da clínica em `docs/pendencias-colzani.md`, entre elas o
   prazo de retenção (90 dias provisórios, D40) e se o paciente marca pelo sistema (D35); (3) conferência humana no
