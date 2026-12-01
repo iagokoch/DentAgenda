@@ -52,7 +52,7 @@ Cada decisão tem status. **Fechada** pode virar schema/código. **Parcial** tem
 | D44  | Códigos e alterações de canal de acesso          | Implementada                 |
 | D45  | Reinício dos serviços contínuos da demonstração | Fechada (ensaio no destino pendente) |
 | D46  | Apresentação exclusivamente local no Windows | Fechada (sem exposição externa) |
-| D49  | Limites técnicos dos inteiros de procedimento    | Fechada                      |
+| D51  | Limites técnicos dos inteiros de procedimento    | Fechada                      |
 
 ## D1 — Separação entre Cliente e Login
 
@@ -1929,7 +1929,7 @@ quatro papéis, e 175 testes. Detalhes no README, seção "O que falta". Em resu
 5. Pendências que dependem da clínica: `docs/pendencias-colzani.md` (D11.1, D11.3, D15.3, `dataInicio` da D18, prazo
    de retenção da D40, paciente marcando pelo sistema da D35 e as demais perguntas da seção 6).
 
-## D49 — Limites técnicos dos inteiros de procedimento (BUG-001)
+## D51 — Limites técnicos dos inteiros de procedimento (BUG-001)
 
 **O quê:** criação e edição de procedimento aceitam `duracaoMinutos` entre 1 e 2147483647, em minutos,
 e `precoCentavos` entre 0 e 2147483647, em centavos. Os valores devem ser números inteiros JSON;

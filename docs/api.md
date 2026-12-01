@@ -377,7 +377,7 @@ Dentistas ativos, para o paciente escolher. **200** `[{ "id", "nome" }]`.
   Cliente recebe só os ativos; funcionário recebe todos.
 - `POST` → `{ "nome", "duracaoMinutos", "precoCentavos" }` → **201** com o procedimento
   (`ativo: true`). `duracaoMinutos` inteiro de **1 a 2147483647 minutos**, `precoCentavos` inteiro de
-  **0 a 2147483647 centavos** (limite técnico do PostgreSQL, D49). Valores fora da faixa ou de outro tipo
+  **0 a 2147483647 centavos** (limite técnico do PostgreSQL, D51). Valores fora da faixa ou de outro tipo
   retornam **400** `ENTRADA_INVALIDA`, sem criar registro. **409** `NOME_JA_CADASTRADO`.
 - `PATCH` → qualquer campo + `ativo`; só os enviados mudam. Responde **200** com o procedimento.
   As mesmas faixas e tipos do POST valem para os campos enviados; entrada inválida retorna **400**
