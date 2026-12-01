@@ -162,6 +162,9 @@ Derivar da primeira consulta. Quem se cadastrou e faltou também é paciente, e 
 Tabela de eventos com uma linha por tentativa de login (cliente e funcionário): identificador digitado (texto, **sem FK**), IP, data/hora e resultado (sucesso/falha). Acertos também são gravados.
 - *Bloqueio da conta:* 3 falhas com o mesmo identificador depois do último acerto → conta bloqueada até redefinir a senha.
   Para **funcionário**, o bloqueio dura 15 min (D19).
+  Para **cliente**, o bloqueio impede novos logins, inclusive com senha correta; falhas anônimas
+  não revogam sessões já autenticadas nem impedem seu refresh válido. Essa proteção é parcial:
+  um terceiro que conhece o CPF ainda pode bloquear novos logins até a redefinição da senha.
 - ~~*Bloqueio por IP:* só no endpoint de cliente (ver D3).~~ Fora do MVP (D19).
 
 **Por quê:**
@@ -258,9 +261,10 @@ O login devolve um *access token* JWT de vida curta (proposta: 15 min) e um *ref
 em cookie `httpOnly`. O refresh fica guardado no banco (só o hash) e pode ser revogado.
 
 **Por quê:**
-- A D5 bloqueia conta e a D3 redefine senha — as duas precisam derrubar sessões já abertas.
-  Um JWT sozinho não pode ser revogado antes de expirar; o refresh guardado no banco pode,
-  e o access curto limita a janela em que um token antigo ainda vale.
+- A redefinição de senha (D3) precisa derrubar sessões já abertas. Falhas anônimas de login
+  (D5) não têm autoridade para encerrá-las: o bloqueio limita novos logins, sem revogar sessões.
+  Um JWT sozinho não pode ser revogado antes de expirar; a sessão guardada no banco é conferida
+  em cada pedido autenticado (D31), permitindo revogar também o acesso imediatamente.
 - Cookie `httpOnly`: o JavaScript da página não lê o refresh, então um XSS não rouba a sessão longa.
 
 **Alternativas descartadas:**
@@ -760,8 +764,11 @@ Contagem: falhas do par (identificador, tipo) depois da última linha `SUCESSO` 
 - Access token JWT: **15 min**. Refresh: **cliente 30 dias, funcionário 12 h**.
 - **Rotação:** cada uso do refresh revoga o atual e emite um novo. Reapresentar um token já
   revogado → **todas** as sessões daquela conta são revogadas (sinal de token roubado).
-- Todas as sessões da conta caem quando: a senha é redefinida, a conta de cliente é bloqueada
-  (D5), o funcionário é desativado (D18).
+- Todas as sessões da conta caem quando: a senha é redefinida ou alterada, ou o funcionário é
+  desativado (D18). O logout continua encerrando somente a sessão atual.
+- O bloqueio de novos logins do cliente (D5) não revoga suas sessões já autenticadas: access e
+  refresh continuam válidos até seus prazos ou outro motivo legítimo de revogação. Isso não
+  resolve o bloqueio dirigido de novos logins por CPF, nem restaura sessões anteriormente revogadas.
 - **Cookie:** `httpOnly`, `Secure` fora do desenvolvimento, `SameSite=Strict`, enviado só para a
   rota de refresh. A chamada de refresh exige também um cabeçalho próprio da aplicação.
   Consequência: front e API no mesmo site — no desenvolvimento, o Vite encaminha `/api` ao backend.
@@ -1107,7 +1114,8 @@ seguinte, livre em instalação padrão, e não exige mexer em nada da máquina.
 
 **O quê:**
 1. **A tentativa que completa 3 falhas já responde 423** `CONTA_BLOQUEADA`, e não 401. No cliente,
-   é nela que as sessões abertas são revogadas (D19).
+   o bloqueio impede novos logins até redefinir a senha, sem revogar sessões já autenticadas
+   nem impedir seu refresh válido (D5, D19).
 2. **CPF ou e-mail inexistente também passa pelo bcrypt**, comparado com um hash fictício, antes de
    responder 401.
 3. **As falhas contam pela ordem**, e não pelo horário: entram as falhas registradas depois do
@@ -1309,6 +1317,16 @@ regra é a mesma para não haver dois formatos no banco.
 5. A lista existente oferece horários a cada cinco minutos para R/D e no passo da duração para C (issue #19).
    `janelasLivres` continua retornado para R/D, sem interface dedicada para manipular esses intervalos.
    Com "qualquer dentista", cada horário aparece uma vez e vale o primeiro dentista livre.
+6. **Pendências de registro (#34, opção A):** o lembrete do Início oferece "Ver consultas pendentes" quando há
+   pendências. A página `/consultas/pendentes?pagina=N`, só para funcionários, reutiliza a API existente com 20
+   consultas por página, mais antigas primeiro. Pendência significa `CONFIRMADA` com **fim** no passado (D13).
+   Recepção vê as da clínica; dentista só as próprias, conforme a API. Mostra paciente, data/intervalo e dentista,
+   com acesso aos detalhes. `?origem=pendentes&pagina=N` nos detalhes preserva o retorno inclusive após refresh;
+   somente essa origem enumerada é aceita, sem URL de retorno arbitrária. Ao voltar, a lista é relida; uma página
+   que ficou sem itens recua à última válida. O Início também relê o lembrete ao retornar. A paginação não garante
+   snapshot entre chamadas concorrentes. A lista vira cartões em telas estreitas, mantendo foco visível,
+   carregamento, vazio e erro com nova tentativa. A gaveta foi descartada por exigir mais controle de foco e
+   reabertura ao voltar dos detalhes. Sem item novo no menu, tema escuro, cache global ou ações clínicas em lote.
 
 **Por quê:** fecha o fluxo marcar → ver → remarcar/cancelar/realizar sem mudar o contrato do `api.md`; a
 alternativa de editar horário na mesma consulta já estava descartada (D14).
@@ -1508,7 +1526,7 @@ transações, sem nova coluna ou mudança de política de bloqueio.
 - *Transação longa com o bcrypt dentro:* cada tentativa seguraria uma conexão do pool por ~250 ms enquanto as outras da
   mesma conta esperam; uma rajada contra uma conta esgotaria o pool de todos.
 - *Registrar a tentativa como FALHA antes do bcrypt e trocar para SUCESSO depois:* um login certo em andamento contaria
-  como falha para as tentativas paralelas, e a 3ª derrubaria a sessão que acabou de nascer.
+  como falha para as tentativas paralelas, podendo antecipar indevidamente o bloqueio de novos logins.
 - *Coluna "substituído por" no refresh para reconhecer a rotação:* resolve o mesmo caso com mais uma coluna; a janela
   de tempo não muda o schema.
 - *Janela maior (1 min):* deixaria um token roubado ser reapresentado sem alarme por mais tempo.
@@ -1848,6 +1866,55 @@ administrador que também é dentista recebe só a própria agenda.
 
 **Validação:** testes de tela (12) e de funções puras (6), axe nas duas visões, suíte do front 317/317. Carga em
 `docs/performance-resultados-2026-11-15.md`.
+
+## D49 — Quem edita a grade semanal: recepção, administração e o próprio dentista
+
+> **Status: pedida pelo usuário em 16/11/2026, na véspera da apresentação, depois que os dentistas não conseguiram configurar a própria agenda.**
+
+**O quê:** `PUT /api/dentistas/{id}/grade` passa de "só admin" (`A`) para `R`, `A` e `D`.
+- Recepção e administração substituem a grade de qualquer dentista.
+- O dentista substitui só a própria. Na grade de um colega a API responde 404, como já faz na leitura e nos bloqueios (D10, D20).
+- A tela `/disponibilidade` mostra "Salvar grade" para recepção, administração e para o dentista na própria grade.
+- Nada mais muda: faixas sobrepostas, `consultasForaDaGrade` (só lista, nunca cancela, D33) e o 404 para quem não é dentista.
+
+**Por quê:** a D37 deixou a grade só para o administrador, mas quem sabe quando o dentista atende é a recepção e o próprio
+dentista; sem isso, cada mudança de horário dependia de uma pessoa a mais.
+
+**Alternativa descartada:** manter só o admin e avisar a equipe para pedir a ele. É o que travou os dentistas.
+
+**Limitação conhecida (igual à D48):** um administrador que também é dentista é tratado como dentista nas rotas de agenda
+(D10) e só edita a própria grade; para editar a dos colegas, a conta precisa ser de recepção.
+
+**Efeito na matriz de papéis:** `PUT /api/dentistas/{id}/grade` passa de 401/403/✓/403/403 para 401/✓/✓/✓/403 (anônimo, R, R-admin, D, C).
+
+## D50 — Demonstração permanente na VPS e carga pela internet
+
+> **Status: aprovada em 30/11/2026 pelo usuário.**
+
+**O quê:**
+- O pacote da D47 (`deploy/remoto/`) passa a rodar também numa VPS, em `dentagenda.iagokoch.dev`, por um **túnel
+  nomeado** da Cloudflare no próprio serviço `conector` (`vps.compose.yaml`). O hostname é configurado no painel e aponta
+  para `http://172.30.247.3:8080`. `compose.yaml`, `nginx.conf`, API e front não mudam; nenhuma porta é publicada no host.
+- Continua sendo demonstração restrita: só dados fictícios, `indisponivel-demo`, cadastro e recuperação em 503, login do
+  DentAgenda obrigatório. Operação em `docs/operacao-vps.md` (`deploy/remoto/vps.sh`).
+- Teste de carga com o k6 fora do servidor, pela internet, contra um **volume de banco descartável**
+  (`carga.compose.yaml`). O volume da demonstração não é montado durante o teste; a demonstração fica fora do ar nesse
+  período. As travas existentes continuam: o gerador exige banco `*_performance_test` e a API em modo demo exige
+  `dentagenda_demo_remota`; por isso o banco descartável é semeado com o primeiro nome e renomeado para o segundo.
+
+**Por quê:** a demonstração deixa de depender do computador de um integrante e ganha endereço fixo; a carga passa a
+incluir rede real e a não dividir CPU entre cliente e servidor.
+
+**Substitui, só na VPS:** a D47 proibia carga pela Cloudflare no Quick Tunnel. No túnel nomeado, em domínio próprio, os
+cenários `smoke`, `conflito`, `consultas-tela` e `pico` ficam autorizados.
+
+**Alternativas descartadas:** publicar a porta 443 com proxy no host (depende de como os outros serviços da VPS estão
+montados e quebra a regra de IP confiável da D47); relaxar a trava de banco em `env.ts` para o teste (enfraquece a D47);
+rodar a carga no banco da demonstração (suja os dados apresentados); segundo projeto Compose em paralelo (a rede do
+conector e os IPs do Nginx são fixos).
+
+**Risco aceito:** a tela de login fica pública de forma permanente. Os dados são fictícios, as senhas são aleatórias
+(48 caracteres) e o limite por IP da D32 continua ativo.
 
 ## Próximo
 

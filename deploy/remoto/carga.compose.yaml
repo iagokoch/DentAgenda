@@ -1,0 +1,30 @@
+# D50: override do teste de carga. O PostgreSQL passa a usar um volume descartável; o volume da demonstração
+# não é montado enquanto este arquivo estiver em uso. Operar somente por vps.sh (carga-preparar/carga-encerrar).
+services:
+  migrations:
+    environment:
+      DATABASE_URL: ${DATABASE_URL_CARGA:?Forneça por ambiente}
+
+  semear-carga:
+    profiles: [carga]
+    image: ${REMOTO_CARGA_IMAGEM:-dentagenda-demo-remota-carga:local}
+    build:
+      context: ../..
+      dockerfile: deploy/remoto/Dockerfile.carga
+      args:
+        IMAGEM_MIGRATIONS: ${REMOTO_MIGRATIONS_IMAGEM:-dentagenda-demo-remota-migrations:local}
+    environment:
+      # O gerador recusa produção e banco que não termine em _performance_test (docs/performance-baseline.md).
+      NODE_ENV: development
+      DATABASE_URL_PERFORMANCE: ${DATABASE_URL_CARGA:?Forneça por ambiente}
+      PERFORMANCE_SENHA: ${PERFORMANCE_SENHA:?Forneça por ambiente}
+      PERFORMANCE_REFERENCIAS: /saida/dataset.json
+    volumes:
+      - ../../performance/resultados:/saida
+    depends_on:
+      banco: { condition: service_healthy }
+    networks: [dados]
+
+volumes:
+  banco:
+    name: dentagenda-carga-dados
