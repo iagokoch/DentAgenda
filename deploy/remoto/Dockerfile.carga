@@ -1,0 +1,5 @@
+ARG IMAGEM_MIGRATIONS=dentagenda-demo-remota-migrations:local
+FROM ${IMAGEM_MIGRATIONS}
+COPY backend/scripts/performance ./scripts/performance
+COPY backend/testes/destino-do-banco.ts ./testes/destino-do-banco.ts
+CMD ["node", "--import", "tsx", "scripts/performance/semear.ts"]

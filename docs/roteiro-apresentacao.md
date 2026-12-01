@@ -1,5 +1,9 @@
 # Roteiro da apresentação — 16/11/2026
 
+> **Desde 30/11/2026 há um endereço fixo na VPS** (D50): `https://dentagenda.iagokoch.dev`, que não depende do
+> computador de casa nem de túnel temporário (`docs/operacao-vps.md`). O roteiro abaixo continua como contingência; a
+> sequência sugerida (seção 5) vale para os dois endereços.
+
 Guia rápido para apresentar o DentAgenda no computador da faculdade (**só navegador, nada para instalar**), com o sistema rodando no computador de casa. Detalhes técnicos: `docs/operacao-remota.md`. **Nenhuma senha neste documento.**
 
 Arquitetura: computador de casa → Docker Desktop (banco, API, Nginx) → Cloudflare Quick Tunnel → navegador da faculdade.
