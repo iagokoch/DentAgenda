@@ -3,10 +3,16 @@
 Sistema para organização de agendas e consultas odontológicas, desenvolvido em
 parceria com a Colzani Odontologia (PAC VI — Engenharia de Software).
 
-## Estado atual (2026-10-22)
+## Horários que a clínica consegue agendar
 
-**O MVP está completo**: recepção, dentista, admin e paciente usam o sistema só pelas telas, do cadastro à consulta
-realizada. O roteiro de demonstração (`docs/roteiro-de-demonstracao.md`) foi percorrido no navegador contra a API real.
+A tela oferecia horários que a própria API recusava ao confirmar a consulta. Um procedimento de sete minutos, por exemplo, podia oferecer 08:07 à recepção, mas a agenda interna aceita inícios em múltiplos de cinco minutos.
+
+A API passou a oferecer à recepção e aos dentistas os horários livres em intervalos de cinco minutos, desde que o procedimento caiba inteiro. A oferta para pacientes manteve sua regra anterior. O [PR #26](https://github.com/iagokoch/DentAgenda/pull/26) mostra o problema e os testes de regressão.
+
+## Estado da entrega (2026-10-22)
+
+Recepção, dentista, admin e paciente percorrem o fluxo completo pelas telas, do cadastro à consulta realizada.
+O [roteiro de demonstração](docs/roteiro-de-demonstracao.md) foi validado no navegador com a API real.
 O que falta depende da clínica (veja "O que falta").
 
 - **Backend** (`backend/`): as 43 rotas de `docs/api.md`, com 628 testes contra Postgres real, entre eles o ponta a ponta
